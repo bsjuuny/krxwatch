@@ -1,13 +1,12 @@
-# 금 & 석유 시세 물리 대시보드
+# 금 & 석유 시세 대시보드
 
-Matter.js 물리 엔진을 활용한 인터랙티브 금 및 석유 시세 조회 대시보드입니다.
+공공데이터포털에서 금 및 석유 시세 데이터를 가져와 리스트로 보여주는 대시보드입니다.
 
 ## 🎮 특징
 
-- **물리 기반 인터랙션**: 데이터 카드가 중력에 의해 떨어지고 서로 충돌합니다
-- **마우스 드래그**: 카드를 집어서 던질 수 있습니다
-- **실시간 API 연동**: 공공데이터포털에서 금/석유 시세 데이터를 가져옵니다
-- **색상 구분**: 금(황금색), 석유(녹색), 오류(빨간색)
+- **빌드 시점 수집**: `npm run build` 때 공공데이터포털에서 금/석유 시세를 받아 `public/data/prices.json` 으로 함께 배포합니다
+- **브라우저는 정적 파일만 읽음**: 인증키는 빌드 PC 에만 있고 화면 코드에 넣지 않습니다
+- **수집 실패 시 빌드 실패**: 키가 없거나 요청이 실패하면 기존 파일을 둔 채 빌드를 멈춥니다
 
 ## 🚀 시작하기
 
@@ -19,16 +18,7 @@ npm install
 
 ### 2. 환경 변수 설정
 
-`.env.local` 파일을 생성하고 API 키를 입력하세요:
-
-```bash
-cp .env.local.example .env.local
-```
-
-`.env.local` 파일 내용:
-```
-NEXT_PUBLIC_API_KEY=여기에_공공데이터포털_API_키_입력
-```
+빌드 PC 의 환경변수(또는 git 에 올리지 않는 로컬 환경 파일)에 `PUBLIC_DATA_KEY` 이름으로 공공데이터포털 인증키를 둡니다. `NEXT_PUBLIC_` 으로 시작하는 이름은 화면 코드에 포함될 수 있으므로 새로 쓰지 않습니다.
 
 ### 3. 개발 서버 실행
 
@@ -52,10 +42,9 @@ npm run dev
 
 ## 🛠 기술 스택
 
-- **Framework**: Next.js 14+ (App Router)
-- **Physics Engine**: Matter.js
+- **Framework**: Next.js (App Router)
 - **Styling**: Tailwind CSS
-- **HTTP Client**: Axios
+- **데이터 수집**: `scripts/fetch-prices.mjs`
 - **Language**: TypeScript
 
 ## 📁 프로젝트 구조
@@ -64,12 +53,13 @@ npm run dev
 src/
 ├── app/
 │   ├── layout.tsx      # 레이아웃 컴포넌트
-│   ├── page.tsx        # 메인 페이지
-│   └── globals.css     # 전역 스타일
+│   ├── page.tsx         # 메인 페이지
+│   └── globals.css      # 전역 스타일
 ├── components/
-│   └── PhysicsCanvas.tsx  # Matter.js 물리 캔버스
+│   ├── PriceList.tsx     # 가격 리스트 UI
+│   └── DonationPopup.tsx # 후원 팝업
 └── utils/
-    └── api.ts          # API 호출 유틸리티
+    └── api.ts          # 정적 JSON 읽기 + 캐싱
 ```
 
 ## ⚠️ 주의사항

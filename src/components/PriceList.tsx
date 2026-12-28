@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
-import { fetchAllPrices, PriceData, clearCommodityCache } from '@/utils/api';
+import { fetchAllPrices, fetchGeneratedAt, PriceData, clearCommodityCache } from '@/utils/api';
 
 const CACHE_DURATION = 60 * 60 * 1000; // 1시간 (ms)
 
@@ -11,22 +11,23 @@ export default function PriceList() {
     const [lastUpdated, setLastUpdated] = useState<number>(0);
     const [timeLeft, setTimeLeft] = useState<number>(0);
 
-    const loadData = useCallback(async () => {
-        setIsLoading(true);
-        try {
-            const data = await fetchAllPrices();
-            // 에러 데이터 제외하고 실제 데이터만 필터링
-            const validData = data.filter(d => d.type !== 'error');
-            setDataList(validData);
+    // isLoading은 초기값이 true이고, 수동 갱신 시에는 handleRefresh에서 켠다.
+    const loadData = useCallback(() => {
+        return fetchAllPrices()
+            .then((data) => {
+                // 에러 데이터 제외하고 실제 데이터만 필터링
+                const validData = data.filter(d => d.type !== 'error');
+                setDataList(validData);
 
-            const now = Date.now();
-            setLastUpdated(now);
-            setTimeLeft(CACHE_DURATION); // 갱신 직후 1시간 타이머 시작
-        } catch (error) {
-            console.error(error);
-        } finally {
-            setIsLoading(false);
-        }
+                fetchGeneratedAt().then(setLastUpdated);
+                setTimeLeft(CACHE_DURATION); // 갱신 직후 1시간 타이머 시작
+            })
+            .catch((error) => {
+                console.error(error);
+            })
+            .finally(() => {
+                setIsLoading(false);
+            });
     }, []);
 
     // 타이머 효과 (1초마다 감소 - 버튼 활성화를 위해 필요)
@@ -50,6 +51,7 @@ export default function PriceList() {
         if (timeLeft > 0 && !isLoading) return;
 
         clearCommodityCache(); // 캐시 초기화
+        setIsLoading(true);
         loadData(); // 데이터 재로드
     };
 
@@ -67,7 +69,7 @@ export default function PriceList() {
             <div className="flex justify-end items-center mb-6">
                 <div className="flex items-center gap-4">
                     <span className="text-xs font-mono text-slate-500">
-                        UPDATED: <span className="text-slate-300">{lastUpdated > 0 ? new Date(lastUpdated).toLocaleTimeString('ko-KR') : '-'}</span>
+                        데이터 수집: <span className="text-slate-300">{lastUpdated > 0 ? new Date(lastUpdated).toLocaleString('ko-KR') : '-'}</span>
                     </span>
                     <button
                         onClick={handleRefresh}
@@ -184,7 +186,7 @@ export default function PriceList() {
             {/* 푸터 */}
             <div className="mt-8 text-center border-t border-slate-800 pt-8">
                 <p className="text-xs text-slate-500 mb-2">
-                    ※ 모든 서비스는 실시간이 아니며, 데이터 갱신은 기준일자로부터 영업일 하루 뒤 오후 1시 이후에 업데이트됩니다.
+                    ※ 실시간 시세가 아닙니다. 사이트를 갱신할 때 수집한 값을 보여줍니다.
                 </p>
                 <p className="text-[10px] text-slate-600 font-mono">
                     DATA PROVIDED BY PUBLIC DATA PORTAL KOREA | POWERED BY NEXT.JS

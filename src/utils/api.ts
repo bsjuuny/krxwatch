@@ -1,7 +1,5 @@
-import axios from 'axios';
-
-const BASE_URL = 'https://apis.data.go.kr/1160100/service/GetGeneralProductInfoService';
-const API_KEY = process.env.NEXT_PUBLIC_API_KEY || '';
+// 시세는 빌드 때 scripts/fetch-prices.mjs 가 만든 파일에서 읽는다. 브라우저에는 인증키를 두지 않는다.
+const DATA_URL = 'data/prices.json';
 
 // 캐시 설정
 const CACHE_KEY_PREFIX = 'commodity_price_cache_';
@@ -44,7 +42,7 @@ export interface ApiError {
 
 export type PriceData = GoldPrice | OilPrice | ApiError;
 
-// 더미 데이터 (API 호출 제한 시 사용)
+// 더미 데이터 (시세 파일이 없을 때 사용)
 const MOCK_DATA: PriceData[] = [
     { type: 'gold', itmsNm: '금(99.99K)', clpr: '0', fltRt: '0' },
     { type: 'gold', itmsNm: '금(Mini)', clpr: '0', fltRt: '-0' },
@@ -83,124 +81,44 @@ function setCache(key: string, data: unknown) {
 
 
 
-// 금 시세 조회
-export async function fetchGoldPrices(): Promise<PriceData[]> {
-    const cacheKey = `gold_${getRecentWeekday()}`;
+async function loadPrices(type: 'gold' | 'oil'): Promise<PriceData[]> {
+    const cacheKey = `${type}_${getRecentWeekday()}`;
     const cachedData = checkCache(cacheKey);
     if (cachedData) return cachedData as PriceData[];
 
-    console.log('🚀 [API CALL] Fetching Gold Prices...');
-
     try {
-        const basDt = getRecentWeekday();
-        const url = `${BASE_URL}/getGoldPriceInfo`;
-
-        const response = await axios.get(url, {
-            params: {
-                serviceKey: decodeURIComponent(API_KEY),
-                resultType: 'json',
-                // basDt: basDt, // 주석 처리됨 (최신 데이터 조회)
-                numOfRows: 6,
-                pageNo: 1,
-            },
-            timeout: 5000,
-        });
-
-        const data = response.data;
-        console.log('📦 [API RESPONSE] Gold Data:', data); // 디버깅용
-        if (data.response?.header?.resultCode !== '00') {
-            console.warn('Gold API Error, using mock data');
-            return MOCK_DATA.filter(d => d.type === 'gold');
+        const response = await fetch(DATA_URL, { cache: 'no-cache' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const items = ((await response.json()) as Record<string, PriceData[]>)[type];
+        if (!Array.isArray(items) || items.length === 0) {
+            return MOCK_DATA.filter(d => d.type === type);
         }
-
-        const items = data.response?.body?.items?.item;
-        if (!items) {
-            return MOCK_DATA.filter(d => d.type === 'gold');
-        }
-
-        const itemList = Array.isArray(items) ? items : [items];
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const result = itemList.map((item: any) => ({
-            type: 'gold' as const,
-            itmsNm: String(item?.itmsNm || '금'),
-            clpr: String(item?.clpr || '0'),
-            fltRt: String(item?.fltRt || '0'),
-            basDt: String(item?.basDt || item?.srtnDt || basDt || ''), // 기준일 추출
-        }));
-
-        setCache(cacheKey, result);
-        return result;
-
+        setCache(cacheKey, items);
+        return items;
     } catch (error) {
-        console.error('Gold API Error:', error);
-        return MOCK_DATA.filter(d => d.type === 'gold');
+        console.error(`${type} data load failed:`, error);
+        return MOCK_DATA.filter(d => d.type === type);
     }
 }
 
-// 석유 시세 조회
-export async function fetchOilPrices(): Promise<PriceData[]> {
-    const cacheKey = `oil_${getRecentWeekday()}`;
-    const cachedData = checkCache(cacheKey);
-    if (cachedData) return cachedData as PriceData[];
-
-    console.log('🚀 [API CALL] Fetching Oil Prices...');
-
-    const oilCategories = ['휘발유', '경유', '등유', 'LPG'];
-    const results: PriceData[] = [];
-    const basDt = getRecentWeekday();
-    const url = `${BASE_URL}/getOilPriceInfo`;
-
-    const requests = oilCategories.map(async (oilCtg) => {
-        try {
-            // 딜레이 추가 (API 제한 회피)
-            await new Promise(resolve => setTimeout(resolve, Math.random() * 300));
-
-            const response = await axios.get(url, {
-                params: {
-                    serviceKey: decodeURIComponent(API_KEY),
-                    resultType: 'json',
-                    // basDt: basDt, // 주석 처리됨 (최신 데이터 조회)
-                    numOfRows: 2,
-                    pageNo: 1,
-                    oilCtg: oilCtg,
-                },
-                timeout: 5000,
-            });
-
-            const data = response.data;
-            // console.log(`📦 [API RESPONSE] Oil Data (${oilCtg}):`, data);
-            const items = data.response?.body?.items?.item;
-            if (!items) return null;
-
-            const item = Array.isArray(items) ? items[0] : items;
-            return {
-                type: 'oil',
-                oilCtg: String(item?.oilCtg || oilCtg),
-                wtAvgPrcCptn: String(item?.wtAvgPrcCptn || '0'),
-                trqu: String(item?.trqu || '0'),
-                basDt: String(item?.basDt || item?.srtnDt || basDt || ''), // 기준일 추출
-            } as OilPrice;
-
-        } catch {
-            return null;
-        }
-    });
-
+// 시세를 수집한 시각(빌드 시점). 읽지 못하면 0.
+export async function fetchGeneratedAt(): Promise<number> {
     try {
-        const responses = await Promise.all(requests);
-        responses.forEach(res => {
-            if (res) results.push(res);
-        });
-
-        if (results.length > 0) {
-            setCache(cacheKey, results);
-            return results;
-        } else {
-            return MOCK_DATA.filter(d => d.type === 'oil');
-        }
+        const response = await fetch(DATA_URL, { cache: 'no-cache' });
+        return Date.parse((await response.json()).generatedAt) || 0;
     } catch {
-        return MOCK_DATA.filter(d => d.type === 'oil');
+        return 0;
     }
+}
+
+// 금 시세 조회
+export function fetchGoldPrices(): Promise<PriceData[]> {
+    return loadPrices('gold');
+}
+
+// 석유 시세 조회
+export function fetchOilPrices(): Promise<PriceData[]> {
+    return loadPrices('oil');
 }
 
 export async function fetchAllPrices(): Promise<PriceData[]> {

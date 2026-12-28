@@ -30,6 +30,9 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         {children}
+        <footer className="relative z-10 py-4 text-center text-xs text-slate-500">
+          <a href="/privacy.html" className="underline">개인정보 처리방침</a>
+        </footer>
       </body>
     </html>
   );
