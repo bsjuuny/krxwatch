@@ -29,7 +29,8 @@ export interface GoldPrice {
 export interface OilPrice {
     type: 'oil';
     oilCtg: string;
-    wtAvgPrcCptn: string;
+    wtAvgPrcCptn: string; // 경쟁매매 가중평균가(거래가 없는 날은 0)
+    wtAvgPrcDisc?: string; // 협의매매 가중평균가
     trqu: string;
     basDt?: string; // 기준일 추가
 }

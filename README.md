@@ -30,12 +30,12 @@ npm run dev
 
 ## 📊 API 명세
 
-### 금 시세 (getGoldPriceInfo)
+### 금 시세 (getGoldPriceInfo_V3)
 - 종목명 (itmsNm)
 - 종가 (clpr)
 - 등락률 (fltRt)
 
-### 석유 시세 (getOilPriceInfo)
+### 석유 시세 (getOilPriceInfo_V3)
 - 유종 (oilCtg): 휘발유, 경유, 등유, LPG
 - 가중평균가격 (wtAvgPrcCptn)
 - 거래량 (trqu)

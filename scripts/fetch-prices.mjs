@@ -11,9 +11,12 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_FILE = path.join('data', 'prices.json');
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 // 석유는 LPG 에 거래가 없을 수 있어 3종을 최소로 본다.
-const RULES = { gold: { min: 1, price: 'clpr' }, oil: { min: 3, price: 'wtAvgPrcCptn' } };
+// 석유는 경쟁매매가 없는 날 경쟁 가격이 0 으로 온다(2026-12-10 이후 계속). 그날은 협의매매 가격을 쓴다.
+const RULES = { gold: { min: 1, price: ['clpr'] }, oil: { min: 3, price: ['wtAvgPrcCptn', 'wtAvgPrcDisc'] } };
 const MAX_ZERO_RATIO = 0.25;
-const BASE_URL = 'https://apis.data.go.kr/1160100/service/GetGeneralProductInfoService';
+// 2026-12-29: 옛 주소(/service/GetGeneralProductInfoService, getGoldPriceInfo)는 HTTP 400 NO_OPENAPI_SERVICE_ERROR 로 답한다.
+// V3 는 주소에 /service 가 없고 호출 이름 끝에 _V3 가 붙는다. 응답 항목 이름은 같다.
+const BASE_URL = 'https://apis.data.go.kr/1160100/GetGeneralProductInfoService_V3';
 const OIL_CATEGORIES = ['휘발유', '경유', '등유', 'LPG'];
 
 // NEXT_PUBLIC_API_KEY 는 옛 .env.local 을 위한 예비 이름. src/ 에서 참조하지 않으므로 번들에 들어가지 않는다.
@@ -42,7 +45,7 @@ export async function collectPrices({ key, fetchImpl = fetch, log = console.warn
     let gold = [];
     let failures = 0;
     try {
-        gold = (await fetchItems(fetchImpl, key, 'getGoldPriceInfo', { numOfRows: '6' })).map((item) => ({
+        gold = (await fetchItems(fetchImpl, key, 'getGoldPriceInfo_V3', { numOfRows: '6' })).map((item) => ({
             type: 'gold',
             itmsNm: String(item?.itmsNm || '금'),
             clpr: String(item?.clpr || '0'),
@@ -56,12 +59,13 @@ export async function collectPrices({ key, fetchImpl = fetch, log = console.warn
 
     const oil = (await Promise.all(OIL_CATEGORIES.map(async (oilCtg) => {
         try {
-            const [item] = await fetchItems(fetchImpl, key, 'getOilPriceInfo', { numOfRows: '2', oilCtg });
+            const [item] = await fetchItems(fetchImpl, key, 'getOilPriceInfo_V3', { numOfRows: '2', oilCtg });
             if (!item) return null;
             return {
                 type: 'oil',
                 oilCtg: String(item.oilCtg || oilCtg),
                 wtAvgPrcCptn: String(item.wtAvgPrcCptn || '0'),
+                wtAvgPrcDisc: String(item.wtAvgPrcDisc || '0'),
                 trqu: String(item.trqu || '0'),
                 basDt: String(item.basDt || item.srtnDt || ''),
             };
@@ -86,7 +90,8 @@ export function checkPrices(data, now = Date.now()) {
             problems.push(`${type} ${items.length}건 (최소 ${min}건)`);
             continue;
         }
-        const bad = items.filter((item) => !(Number(String(item?.[price]).replace(/,/g, '')) > 0)).length;
+        const positive = (value) => Number(String(value).replace(/,/g, '')) > 0;
+        const bad = items.filter((item) => !price.some((name) => positive(item?.[name]))).length;
         if (bad / items.length > MAX_ZERO_RATIO) problems.push(`${type} 0 또는 숫자가 아닌 값 ${bad}/${items.length}건`);
     }
     return problems;

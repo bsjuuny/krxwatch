@@ -142,7 +142,11 @@ export default function PriceList() {
                             );
                         } else if (item.type === 'oil') {
                             // 석유 데이터 렌더링
-                            const priceNum = parseFloat(item.wtAvgPrcCptn.replace(/,/g, '') || '0');
+                            // 경쟁매매가 없는 날은 경쟁 가격이 0 이다. 그날은 협의매매 가격을 보여 주고 그렇게 적는다.
+                            const cptnNum = parseFloat(item.wtAvgPrcCptn.replace(/,/g, '') || '0');
+                            const discNum = parseFloat((item.wtAvgPrcDisc || '0').replace(/,/g, '') || '0');
+                            const negotiated = !(cptnNum > 0) && discNum > 0;
+                            const priceNum = negotiated ? discNum : cptnNum;
                             const volNum = Number(item.trqu.replace(/,/g, '') || 0);
 
                             return (
@@ -153,7 +157,7 @@ export default function PriceList() {
                                         </div>
                                         <div>
                                             <div className="font-bold text-slate-100 text-sm md:text-base">{item.oilCtg}</div>
-                                            <div className="text-[10px] text-emerald-500 font-mono tracking-wider">OIL COMMODITY</div>
+                                            <div className="text-[10px] text-emerald-500 font-mono tracking-wider">OIL COMMODITY{negotiated ? ' · 협의매매' : ''}</div>
                                         </div>
                                     </div>
 
