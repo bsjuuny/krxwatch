@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import DonationPopup from '@/components/DonationPopup';
 
@@ -16,8 +16,12 @@ const PriceList = dynamic(() => import('@/components/PriceList'), {
   ),
 });
 
+const subscribeNoop = () => () => {};
+
 export default function Home() {
   const [isScrolled, setIsScrolled] = useState(false);
+  // 정적 프리렌더와 첫 하이드레이션에서는 false라서 빌드 시각이 HTML에 박히지 않음
+  const isClient = useSyncExternalStore(subscribeNoop, () => true, () => false);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -71,7 +75,7 @@ export default function Home() {
             <div className="text-[10px] text-slate-500 font-mono text-right leading-tight">
               SOURCE: KOREA PUBLIC DATA PORTAL<br />
               VIEW: LIST MODE<br />
-              SERVER TIME: {new Date().toLocaleTimeString('ko-KR')}
+              SERVER TIME: {isClient ? new Date().toLocaleTimeString('ko-KR') : '--:--:--'}
             </div>
           </div>
 

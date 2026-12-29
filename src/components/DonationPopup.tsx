@@ -4,12 +4,10 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 
 export default function DonationPopup() {
-    const [mounted, setMounted] = useState(false);
     const [isVisible, setIsVisible] = useState(false);
     const [show, setShow] = useState(false);
 
     useEffect(() => {
-        setMounted(true);
         const hasClosed = sessionStorage.getItem("donationPopupClosed");
         if (!hasClosed) {
             const timer = setTimeout(() => {
@@ -20,7 +18,8 @@ export default function DonationPopup() {
         }
     }, []);
 
-    if (!mounted || !isVisible) return null;
+    // isVisible은 effect의 타이머에서만 true가 되므로 document 접근은 클라이언트에서만 일어난다.
+    if (!isVisible) return null;
 
     return createPortal(
         <div
